@@ -1,0 +1,44 @@
+name: image
+on:
+  push:
+    branches: [main]
+    paths: [image/**, .github/workflows/image.yml]
+  schedule:
+    - cron: "17 3 * * 1" # weekly, for Fedora's updates
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: image
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make room for the image
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          df -h /
+      - name: Build
+        run: podman build --tag "$IMAGE:latest" image
+      - name: Test
+        run: >
+          podman run --rm "$IMAGE:latest"
+          bash -c 'id -un && test -f ~/.sandbox-template && rustc --version && go version && zig version && typst --version
+          && codex --version && opencode --version && pi --version && vibe --version'
+      - name: Push
+        env:
+          TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          podman login ghcr.io --username "$ACTOR" --password-stdin <<<"$TOKEN"
+          tag=$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER
+          podman push --compression-format zstd "$IMAGE:latest" "docker://$IMAGE:$tag"
+          podman push --compression-format zstd "$IMAGE:latest"

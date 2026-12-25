@@ -1,0 +1,39 @@
+# The config of sandkastl, made at the first start. Commented settings show the default or an example.
+# What applies, and where it comes from: sandkastl config [PROFILE]
+
+#image = "ghcr.io/rumpelsepp/sandkastl:latest"
+#volume = "sandkastl-home"      # the persistent home
+#gui = false                    # Wayland and the GPU: clipboard and windows
+#podman = false                 # Podman in the sandbox, with less isolation
+#dotenv = false                 # set the variables of ./.env
+#pass-env = ["GH_TOKEN"]        # host variables passed in when set
+#env = { EDITOR = "nvim" }      # fixed values
+#env-secret = { GH_TOKEN = "github" }  # values from [secret], by name
+
+# Commands that print a secret; they run on the host at every start that needs them
+#[secret]
+#github = ["secret-tool", "lookup", "service", "github"]
+
+# Files and directories of the host, read-only unless writable = true.
+# ~ is your home in src, and the home in the sandbox in dst.
+
+# Your git config; the sandbox can read everything in it, also a `credentials` file with passwords
+#[[mount]]
+#src = "~/.config/git"
+#dst = "~/.config/git"
+
+# CLAUDE.md and managed-settings.json for Claude Code
+#[[mount]]
+#src = "~/.config/sandkastl/claude"
+#dst = "/etc/claude-code"
+
+# A profile can set all of the above except [secret]; the agents are built in
+#[profile.claude]
+#gui = true
+
+# One of your own: a second Claude with a home, and so a login, of its own
+#[profile.zwetschgenmandl]
+#command = ["claude"]
+#volume = "zwetschgenmandl"
+#install = "curl -fsSL https://claude.ai/install.sh | bash"  # run in the sandbox when the command is missing
+#update = "claude update"                                    # run by sandkastl update

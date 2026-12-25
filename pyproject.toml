@@ -1,0 +1,90 @@
+[project]
+name = "sandkastl"
+version = "0.1.0"
+description = "Run commands, shells and AI agents in a Podman sandbox with a full set of development tools"
+readme = "README.md"
+license = "EUPL-1.2"
+license-files = ["LICENSE"]
+authors = [{ name = "Stefan Tatschner" }]
+requires-python = ">=3.14"
+dependencies = [
+    "platformdirs>=4.16.0",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+    "vtkit>=0.3.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/rumpelsepp/sandkastl"
+
+[project.scripts]
+sandkastl = "sandkastl.cli:entry"
+
+[dependency-groups]
+dev = [
+    "curlyshed>=0.7.1",
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.15"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 120
+
+[tool.pytest]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff.lint]
+# extend-select keeps ruff's defaults; preview rules only where listed explicitly
+preview = true
+explicit-preview-rules = true
+extend-select = [
+    "A",        # flake8-builtins
+    "ANN",      # flake8-annotations
+    "B",        # flake8-bugbear
+    "BLE",      # flake8-blind-except
+    "C4",       # flake8-comprehensions
+    "E",        # pycodestyle errors (all, not only ruff's default subset)
+    "FURB",     # refurb (stable rules)
+    "FURB101",  # Path.read_text() instead of open() (preview)
+    "FURB103",  # Path.write_text() instead of open() (preview)
+    "I",        # isort
+    "IC",       # flake8-import-conventions
+    "PGH",      # pygrep-hooks
+    "PL",       # pylint
+    "PTH",      # flake8-use-pathlib
+    "RSE",      # flake8-raise
+    "RUF",      # ruff-specific rules
+    "SIM",      # flake8-simplify
+    "TID",      # flake8-tidy-imports
+    "UP",       # pyupgrade
+    "W",        # pycodestyle warnings
+]
+ignore = [
+    "PLR0912",  # too many branches
+    "PLR0913",  # too many arguments
+    "PLR0915",  # too many statements
+    "PLR2004",  # magic value in comparison
+]
+
+[tool.ty.src]
+include = ["src", "tests", "tools"]
+
+[tool.mypy]
+strict = true
+num_workers = "auto"
+files = ["src", "tests", "tools"]
+mypy_path = ["src", "."]
+explicit_package_bases = true
+plugins = ["pydantic.mypy"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true

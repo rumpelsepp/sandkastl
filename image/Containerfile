@@ -1,0 +1,237 @@
+# The image of sandkastl; the build context is this directory only.
+
+# Zig from ziglang.org (Fedora's is too old for libghostty-vt). Its pin follows Ghostty's
+# minimum_zig_version: `just update-pins` sets both (newest patch release of that Zig).
+FROM registry.fedoraproject.org/fedora:latest AS zig
+ARG ZIG=0.17.1 ZIG_SHA256=3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+RUN set -eux; dnf -y install --setopt=install_weak_deps=False tar xz; cd /tmp; \
+    curl -fsSL -o zig.tar.xz "https://ziglang.org/download/$ZIG/zig-x86_64-linux-$ZIG.tar.xz"; \
+    echo "$ZIG_SHA256  zig.tar.xz" | sha256sum -c -; \
+    mkdir /opt/zig; tar --no-same-owner --strip-components=1 -xJf zig.tar.xz -C /opt/zig; rm zig.tar.xz
+
+# libghostty-vt (Ghostty's terminal emulation as a C library): no binaries, built from the
+# vt-X.Y.Z tag; only the library goes into the image.
+FROM zig AS libghostty-vt
+ARG GHOSTTY_VT=1.1.0 GHOSTTY_VT_SHA256=8ea373bc7cd5b341fbe3ab9a96d7a2698ace6eab2ceb1e7ec781789174ad765f
+RUN set -eux; cd /tmp; \
+    curl -fsSL -o ghostty.tar.gz "https://github.com/ghostty-org/ghostty/archive/refs/tags/vt-$GHOSTTY_VT.tar.gz"; \
+    echo "$GHOSTTY_VT_SHA256  ghostty.tar.gz" | sha256sum -c -; \
+    tar --no-same-owner -xzf ghostty.tar.gz; cd "ghostty-vt-$GHOSTTY_VT"; \
+    DESTDIR=/opt/ghostty-vt /opt/zig/zig build -Demit-lib-vt -Doptimize=ReleaseFast --prefix /usr/local
+
+FROM registry.fedoraproject.org/fedora:latest
+
+# --skip-unavailable: a package renamed in a new Fedora release does not break the build; the
+# loop at the end warns about each one that is missing
+# No weak dependencies: they pull in man-db (fish) and other things nobody asked for.
+# ccache is opt-in: its profile.d script would wrap the compilers in login shells only.
+# No python3-pwntools: its /usr/bin/errno conflicts with moreutils; `uv run --with pwntools` has it.
+# RPM Fusion free: the full ffmpeg (Fedora's ffmpeg-free lacks H.264, HEVC, AAC, ...).
+RUN dnf -y upgrade --refresh \
+    && dnf -y install "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm" \
+    && pkgs=" \
+    bash bash-completion fish less ncurses-term hostname which file procps-ng findutils util-linux-script xxd \
+    zsh dash mksh xonsh python3-ipython uutils-coreutils \
+    diffutils patch htop tmux screen fzf psmisc lsof gawk bc entr \
+    moreutils parallel dos2unix difftastic expect inotify-tools codespell yamllint \
+    git git-lfs git-subtree gh glab openssh-clients rsync openssl \
+    curl wcurl wget ca-certificates iproute iputils bind-utils nmap-ncat nmap tcpdump socat caddy \
+    neovim ripgrep fd-find bat git-delta jq yq tree hyperfine ShellCheck shfmt bats graphviz \
+    tar unzip zip gzip xz zstd bzip2 7zip unar sqlite sqlite-analyzer postgresql just \
+    poppler-utils ghostscript qpdf mupdf perl-Image-ExifTool ImageMagick pandoc-cli ffmpeg hugo \
+    tesseract tesseract-osd tesseract-langpack-deu tesseract-langpack-eng unpaper pngquant zbar librsvg2-tools libwebp-tools \
+    libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw musescore lilypond \
+    texlive-scheme-small rubygem-asciidoctor weasyprint inkscape fluidsynth fluid-soundfont-gm \
+    mesa-dri-drivers mesa-vulkan-drivers wayland-utils wl-clipboard \
+    xorg-x11-server-Xvfb weston grim dbus-daemon \
+    google-noto-sans-fonts google-noto-sans-mono-fonts google-noto-serif-fonts google-noto-color-emoji-fonts \
+    liberation-sans-fonts liberation-serif-fonts liberation-mono-fonts google-carlito-fonts google-crosextra-caladea-fonts \
+    alerque-libertinus-fonts levien-inconsolata-fonts \
+    dejavu-sans-fonts dejavu-serif-fonts dejavu-sans-mono-fonts google-roboto-fonts google-roboto-mono-fonts google-roboto-slab-fonts \
+    open-sans-fonts lato-fonts rsms-inter-fonts julietaula-montserrat-fonts sil-gentium-plus-fonts sil-charis-fonts stix-fonts \
+    adobe-source-sans-pro-fonts adobe-source-serif-pro-fonts adobe-source-code-pro-fonts \
+    ibm-plex-sans-fonts ibm-plex-serif-fonts ibm-plex-mono-fonts jetbrains-mono-fonts fira-code-fonts cascadia-code-fonts \
+    google-noto-sans-cjk-vf-fonts google-noto-sans-math-fonts google-noto-sans-symbols-fonts google-noto-sans-symbols-2-fonts \
+    fontawesome-7-free-fonts fontawesome-7-brands-fonts \
+    chromium firefox \
+    python3 python3-devel python-unversioned-command uv \
+    python3-pyyaml python3-pillow python3-polib python3-lxml python3-numpy \
+    opentofu ansible \
+    nodejs npm pnpm \
+    php-cli \
+    golang delve golangci-lint staticcheck govulncheck gofumpt \
+    java-latest-openjdk-devel \
+    rustup cargo-deny \
+    gcc gcc-c++ clang clang-tools-extra lld make cmake meson ninja-build \
+    autoconf automake libtool pkgconf-pkg-config gdb valgrind strace ltrace \
+    bison flex gperf nasm patchelf protobuf-compiler ccache mold \
+    perf cppcheck lcov doxygen libasan libubsan \
+    clang-analyzer iwyu flawfinder sparse bear gcovr american-fuzzy-lop heaptrack \
+    lldb gdb-gdbserver elfutils dwarves libabigail \
+    radare2 rizin binwalk checksec yara hexyl upx python3-capstone \
+    hadolint gitleaks \
+    openssl-devel libcurl-devel gnutls-devel nettle-devel zlib-devel libzstd-devel \
+    brotli-devel libnghttp2-devel libssh2-devel libpsl-devel libidn2-devel c-ares-devel \
+    libffi-devel sqlite-devel readline-devel ncurses-devel bzip2-devel xz-devel \
+    libxml2-devel libyaml-devel libuuid-devel libevent-devel \
+    expat-devel libxslt-devel libarchive-devel json-c-devel lz4-devel libsodium-devel \
+    libpq-devel boost-devel gtest-devel \
+    systemd-devel dbus-devel glib2-devel libcap-devel libseccomp-devel libpcap-devel \
+    libbpf-devel elfutils-libelf-devel libusb1-devel \
+    wayland-devel wayland-protocols-devel libxkbcommon-devel libX11-devel mesa-libGL-devel \
+    mesa-libEGL-devel cairo-devel pango-devel freetype-devel fontconfig-devel libpng-devel \
+    libjpeg-turbo-devel alsa-lib-devel \
+    podman crun conmon netavark aardvark-dns passt containers-common \
+    " \
+    && dnf -y install --skip-unavailable --setopt=install_weak_deps=False $pkgs \
+    && for pkg in $pkgs; do \
+        rpm -q --whatprovides "$pkg" >/dev/null || echo "WARNING: package not installed: $pkg" >&2; \
+    done \
+    && rm -f /etc/profile.d/ccache.* \
+    && dnf clean all
+
+# Not in Fedora, or far behind there (Nushell): release binaries from GitHub and Codeberg (fj:
+# forgejo-cli, for Codeberg and other Forgejo hosts; brush: a bash in Rust), pinned and checked
+# (`just update-pins` sets them to the latest releases). Maude is the rewriting engine
+# Tamarin needs. The uutils (GNU tools in Rust) get the prefix uu_, as in Fedora's
+# uutils-coreutils; the GNU ones stay the default.
+# The bats libraries (source archives) go to bats' default BATS_LIB_PATH:
+# `bats_load_library bats-assert`.
+ARG TYPST=0.15.1 TYPST_SHA256=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c \
+    TAMARIN=1.12.0 TAMARIN_SHA256=201be06f469e47cff554df6ca93db8366fc2c69d70c61fcbd1370a1074b469c6 \
+    DENO=2.9.10 DENO_SHA256=8ce63c0f2940d01c56d01c24669876398f2308ace98791f0648e882e09cb2b63 \
+    FJ=0.7.0 FJ_SHA256=6803c12eed17bfadb40ba95da2a6ab58f9b4a7dc10eabfe3512fce7e2fe6216f \
+    MAUDE=3.5.1 MAUDE_SHA256=72ed1ca87e3b3d0dfc6ee1436baf154bf04c45ff97d521bec040c5e8dfc8f92c \
+    GOSU=1.20 GOSU_SHA256=b1892636c281590f34bc63c1118f058cd9de66c4ea463772e3909672d8b302ac \
+    NUSHELL=0.118.0 NUSHELL_SHA256=914a5c3ba77a5c9395400247fd132de523b94026c16ff26921434a7ecd67c010 \
+    BRUSH=0.5.0 BRUSH_SHA256=1ed74e4eae4123552b1b943d82fdc251b45bf487f8d6d785c1f8393da16158f2 \
+    UU_FINDUTILS=0.11.0 UU_FINDUTILS_SHA256=0b97b6084aa4fe9e3810ef7638dca72a04270f9568969a82cb04dfa5bc8145f5 \
+    UU_DIFFUTILS=0.6.0 UU_DIFFUTILS_SHA256=a0a8fcab78954ddc75a5c9fae3af8a33924cf4a637d7f5bfde1bd1b4da1f88bb \
+    UU_SED=0.3.0 UU_SED_SHA256=2650ef6fa2c86720f39f58df1a7e2fb37844d2471f205e96f57b8a8933310519 \
+    UU_GREP=0.2.0 UU_GREP_SHA256=7ffdf7ef9fee0fc07b6a389f14fad0b5236011cf1d08885ffe69f0831f2923e5 \
+    BATS_SUPPORT=0.3.0 BATS_SUPPORT_SHA256=7815237aafeb42ddcc1b8c698fc5808026d33317d8701d5ec2396e9634e2918f \
+    BATS_ASSERT=2.2.4 BATS_ASSERT_SHA256=e305df20c4c36cba4570e10f1cd824efb1ae71d88b5ef474550781ebee04192f
+# wcurl (curl's download wrapper: --fail, --location, retries) fetches them in parallel,
+# under their names from the URL.
+RUN set -eux; mkdir /tmp/dl; cd /tmp/dl; gh=https://github.com; cb=https://codeberg.org; \
+    typst=typst-x86_64-unknown-linux-musl.tar.xz \
+    tamarin=tamarin-prover-$TAMARIN-linux64-ubuntu.tar.gz maude=Maude-$MAUDE-linux-x86_64.zip \
+    fj=forgejo-cli-x86_64-linux.tar.gz deno=deno-x86_64-unknown-linux-gnu.zip gosu=gosu-amd64 \
+    nu=nu-$NUSHELL-x86_64-unknown-linux-gnu brush=brush-x86_64-unknown-linux-gnu.tar.gz uu=x86_64-unknown-linux-gnu \
+    support=bats-support-$BATS_SUPPORT assert=bats-assert-$BATS_ASSERT; \
+    wcurl --curl-options=--silent --curl-options=--show-error \
+        "$gh/typst/typst/releases/download/v$TYPST/$typst" \
+        "$gh/tamarin-prover/tamarin-prover/releases/download/$TAMARIN/$tamarin" \
+        "$gh/SRI-CSL/Maude/releases/download/Maude$MAUDE/$maude" \
+        "$cb/forgejo-contrib/forgejo-cli/releases/download/v$FJ/$fj" \
+        "$gh/denoland/deno/releases/download/v$DENO/$deno" \
+        "$gh/tianon/gosu/releases/download/$GOSU/$gosu" \
+        "$gh/nushell/nushell/releases/download/$NUSHELL/$nu.tar.gz" \
+        "$gh/reubeno/brush/releases/download/brush-shell-v$BRUSH/$brush" \
+        "$gh/uutils/findutils/releases/download/$UU_FINDUTILS/findutils-$uu.tar.xz" \
+        "$gh/uutils/diffutils/releases/download/v$UU_DIFFUTILS/diffutils-$uu.tar.xz" \
+        "$gh/uutils/sed/releases/download/$UU_SED/sed-$uu.tar.xz" \
+        "$gh/uutils/grep/releases/download/$UU_GREP/uu_grep-$uu.tar.xz" \
+        "$gh/bats-core/bats-support/archive/v$BATS_SUPPORT/$support.tar.gz" \
+        "$gh/bats-core/bats-assert/archive/v$BATS_ASSERT/$assert.tar.gz"; \
+    printf '%s  %s\n' "$TYPST_SHA256" "$typst" \
+        "$TAMARIN_SHA256" "$tamarin" "$MAUDE_SHA256" "$maude" "$FJ_SHA256" "$fj" \
+        "$DENO_SHA256" "$deno" "$GOSU_SHA256" "$gosu" \
+        "$NUSHELL_SHA256" "$nu.tar.gz" "$BRUSH_SHA256" "$brush" "$UU_FINDUTILS_SHA256" "findutils-$uu.tar.xz" \
+        "$UU_DIFFUTILS_SHA256" "diffutils-$uu.tar.xz" "$UU_SED_SHA256" "sed-$uu.tar.xz" \
+        "$UU_GREP_SHA256" "uu_grep-$uu.tar.xz" "$BATS_SUPPORT_SHA256" "$support.tar.gz" \
+        "$BATS_ASSERT_SHA256" "$assert.tar.gz" | sha256sum -c -; \
+    tar --no-same-owner -xJf "$typst" --strip-components=1 -C /usr/local/bin typst-x86_64-unknown-linux-musl/typst; \
+    install -m 0755 "$gosu" /usr/local/bin/gosu; \
+    tar --no-same-owner -xzf "$tamarin" -C /usr/local/bin tamarin-prover; \
+    tar --no-same-owner -xzf "$fj" -C /usr/local/bin fj; \
+    unzip -q "$deno" deno -d /usr/local/bin; \
+    tar --no-same-owner -xzf "$nu.tar.gz" --strip-components=1 -C /usr/local/bin "$nu/nu"; \
+    tar --no-same-owner -xzf "$brush" -C /usr/local/bin brush; \
+    for f in findutils diffutils sed uu_grep; do tar --no-same-owner -xJf "$f-$uu.tar.xz"; done; \
+    for f in findutils/find findutils/xargs findutils/locate findutils/updatedb \
+        diffutils/diffutils sed/sed uu_grep/grep; do \
+        install -m 0755 "${f%/*}-$uu/${f#*/}" "/usr/local/bin/uu_${f#*/}"; \
+    done; \
+    for f in cmp diff sdiff; do ln -s uu_diffutils "/usr/local/bin/uu_$f"; done; \
+    mkdir /opt/maude && unzip -q "$maude" -d /opt/maude && chmod 0755 /opt/maude/maude; \
+    ln -s /opt/maude/maude /usr/local/bin/maude; \
+    mkdir -p /usr/lib/bats/bats-support /usr/lib/bats/bats-assert; \
+    tar --no-same-owner -xzf "$support.tar.gz" --strip-components=1 -C /usr/lib/bats/bats-support "$support/load.bash" "$support/src"; \
+    tar --no-same-owner -xzf "$assert.tar.gz" --strip-components=1 -C /usr/lib/bats/bats-assert "$assert/load.bash" "$assert/src"; \
+    cd /; rm -r /tmp/dl
+
+COPY --from=zig /opt/zig/ /opt/zig/
+# /usr/local/lib is not in Fedora's library and pkg-config paths
+COPY --from=libghostty-vt /opt/ghostty-vt/ /
+RUN ln -s /opt/zig/zig /usr/local/bin/zig \
+    && echo /usr/local/lib > /etc/ld.so.conf.d/usr-local.conf && ldconfig
+
+# The open-source agents, new with every image; the proprietary ones may not be redistributed, and
+# sandkastl installs them into the home. One that is in the home comes first in the PATH.
+# opencode's installer knows no other place than the home.
+RUN set -eux; \
+    npm install --global --prefix /usr/local --ignore-scripts @openai/codex @earendil-works/pi-coding-agent; \
+    mkdir /opt/opencode; \
+    curl -fsSL https://opencode.ai/v2/install -o /tmp/opencode-install; \
+    HOME=/opt/opencode bash /tmp/opencode-install --no-modify-path; \
+    ln -s /opt/opencode/.opencode/bin/opencode /usr/local/bin/opencode; \
+    UV_PYTHON_DOWNLOADS=automatic UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_TOOL_DIR=/opt/uv/tools \
+        UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python 3.14 mistral-vibe; \
+    npm cache clean --force; uv cache clean; rm /tmp/opencode-install
+
+# uid/gid 1000: `podman run --userns=keep-id:uid=1000,gid=1000` maps the host user to it
+# no subordinate IDs for agent: Podman in the sandbox maps one UID (see podman/storage.conf)
+RUN groupadd --gid 1000 agent && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash agent \
+    && sed -i '/^agent:/d' /etc/subuid /etc/subgid \
+    && install -d -o agent -g agent /opt/sandbox-home
+COPY --chmod=0644 podman/storage.conf podman/containers.conf /etc/containers/
+COPY --chmod=0644 podman/registries.conf /etc/containers/registries.conf.d/50-sandbox.conf
+COPY --chmod=0755 entrypoint.sh /usr/local/bin/sandbox-entrypoint
+
+USER agent
+# Fedora's go.env sets GOTOOLCHAIN=local; auto lets go fetch the toolchain a go.mod asks for
+# BUILDAH_ISOLATION: `podman build` runs RUN steps in a chroot, the one way that works in here
+# UV_PROJECT_ENVIRONMENT: the project's .venv belongs to the host; a container has one project
+# UV_PYTHON_DOWNLOADS: Fedora's uv.toml sets manual; automatic lets uv fetch a missing Python
+# MOZ_DISABLE_CONTENT_SANDBOX: Firefox's own sandbox cannot start in here, pages crash and it hangs
+ENV HOME=/home/agent \
+    BUILDAH_ISOLATION=chroot \
+    UV_PROJECT_ENVIRONMENT=/ephemeral/venv \
+    UV_PYTHON_DOWNLOADS=automatic \
+    MOZ_DISABLE_CONTENT_SANDBOX=1 \
+    PATH=/home/agent/.local/bin:/home/agent/.opencode/bin:/home/agent/.cargo/bin:/home/agent/go/bin:/usr/local/bin:/usr/bin \
+    LANG=C.UTF-8 \
+    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig \
+    MAUDE_LIB=/opt/maude \
+    GOTOOLCHAIN=auto
+WORKDIR /home/agent
+# The home is a podman volume at runtime (the state stays there). What rustup and the language
+# servers install into it, plus the shell dotfiles, goes to /opt/sandbox-home; the entrypoint
+# copies from there what the home lacks, never overwriting, also into an older volume after an
+# update. .config/git stays: podman copies it into a new volume, so the git config mount
+# point is the agent's (podman would make it as root).
+RUN rustup-init -y --no-modify-path --profile default --component rust-analyzer,rust-src \
+    && go install golang.org/x/tools/gopls@latest && go clean -cache -modcache \
+    && npm install --global --prefix /home/agent/.local pyright \
+    && uv tool install vtkit && uv cache clean \
+    && find /home/agent -mindepth 1 -maxdepth 1 -exec mv -t /opt/sandbox-home {} + \
+    && mkdir -p /home/agent/.config/git \
+    && date -u +%Y%m%dT%H%M%SZ > /opt/sandbox-home/.sandbox-template
+
+# Build results are thrown away with the container instead of landing in the project, which is
+# the host's; download and compile caches stay in the home (~/.cargo, ~/.cache/{go-build,zig,uv}).
+# Zig's local cache holds the built artifacts, its package directory the unpacked dependencies.
+# After the RUN above: no /ephemeral at build time.
+ENV CARGO_TARGET_DIR=/ephemeral/cargo-target \
+    ZIG_LOCAL_CACHE_DIR=/ephemeral/zig-cache \
+    ZIG_LOCAL_PKG_DIR=/ephemeral/zig-pkg
+
+# opencode's system directory; it loads what is in plugins/ by itself
+COPY --chmod=0644 opencode/plugins/wl-paste/index.ts opencode/plugins/wl-paste/tui.ts /etc/opencode/plugins/wl-paste/
+
+LABEL org.opencontainers.image.source=https://github.com/rumpelsepp/sandkastl \
+    org.opencontainers.image.description="Development tools for sandkastl sandboxes"
+
+ENTRYPOINT ["/usr/local/bin/sandbox-entrypoint"]
+CMD ["bash", "-l"]
