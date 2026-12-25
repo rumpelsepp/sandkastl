@@ -25,6 +25,11 @@ fmt:
     uv run ruff format
     uv run ruff check --fix
 
+# Symlink bin/sandkastl into ~/.local/bin, to run this checkout (first: uv tool uninstall sandkastl)
+link:
+    mkdir -p ~/.local/bin
+    ln -sv "$PWD/bin/sandkastl" ~/.local/bin/sandkastl
+
 # Build the image locally; use it with image = "localhost/sandkastl:latest" in the config
 image *FLAGS:
     podman build --pull=newer {{FLAGS}} --tag localhost/sandkastl:latest image

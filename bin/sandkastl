@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs sandkastl from this checkout, with its changes; `just link` links it into ~/.local/bin.
+set -eu
+repo=$(dirname -- "$(dirname -- "$(readlink -f -- "$0")")")
+exec uv run --quiet --no-dev --project "$repo" -- sandkastl "$@"

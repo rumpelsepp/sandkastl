@@ -132,6 +132,7 @@ change that until the next boot, also for the running ones.
 
 ## Development
 
+`just link` puts a symlink to the checkout into `~/.local/bin`, instead of `uv tool install`.
 `just check` runs all checks, `just image` builds the image, `just update-pins` updates its pinned
 releases. An image of your own can start with `FROM ghcr.io/rumpelsepp/sandkastl:latest`; it must keep
 the user `agent` (1000), its home and the entrypoint.
