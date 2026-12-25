@@ -1,6 +1,6 @@
 """Run a command, a shell or an AI agent in a Podman container of its own.
 
-  sandkastl                               your $SHELL
+  sandkastl shell                         your $SHELL
   sandkastl run make test                 a command
   sandkastl profile claude --continue     an agent; everything after its name is its own
   sandkastl home copy SRC... DEST         copy files into the sandbox home
@@ -80,7 +80,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         metavar="SIZE",
         help=f"RAM for all sandboxes together, e.g. 16G (initially {MEMORY}%)",
     )
-    actions = p.add_subparsers(dest="action", metavar="SUBCOMMAND", title="subcommands (without one: your $SHELL)")
+    actions = p.add_subparsers(dest="action", metavar="SUBCOMMAND", title="subcommands")
+    actions.add_parser("shell", help="run your $SHELL")
     run = actions.add_parser("run", help="run a command")
     run.add_argument("command", metavar="CMD")
     run.add_argument("args", nargs=argparse.REMAINDER, metavar="ARGS")
@@ -106,6 +107,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     # argparse drops a -- in front of the remaining arguments, but it is the command's
     if args.action in ("run", "profile") and argv[-len(args.args) - 1] == "--":
         args.args.insert(0, "--")
+    if args.action is None:
+        p.print_help()
+        p.exit()
     if args.dry_run and args.action == "home" and args.part in ("export", "import"):
         p.error("--dry-run does not work with home export and home import")
     return args
@@ -195,7 +199,7 @@ def project_args(settings: Settings, env: Mapping[str, str], root: Path | None) 
 def main() -> int:
     args = parse_args()
     home, cwd = Path.home().resolve(), Path.cwd().resolve()
-    in_project = args.action in (None, "run") or (args.action == "profile" and args.name)
+    in_project = args.action in ("shell", "run") or (args.action == "profile" and args.name)
     if in_project:
         check_way(cwd, home)
         check_project(cwd, home)

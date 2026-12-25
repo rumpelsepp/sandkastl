@@ -390,8 +390,16 @@ def test_update_command(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert not (home / "c-ran").exists()
 
 
+@pytest.mark.parametrize("argv", [[], ["--gui"]])
+def test_help_without_subcommand(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as e:
+        parse_args(argv)
+    assert e.value.code == 0
+    assert "profile" in capsys.readouterr().out  # starts nothing
+
+
 def test_parse_args() -> None:
-    assert parse_args([]).action is None
+    assert parse_args(["shell"]).action == "shell"
     args = parse_args(["--gui", "run", "make", "--gui", "-n", "--", "-h"])  # what follows CMD is CMD's
     assert (args.gui, args.dry_run) == (True, False)
     assert [args.command, *args.args] == ["make", "--gui", "-n", "--", "-h"]
@@ -402,8 +410,8 @@ def test_parse_args() -> None:
     args = parse_args(["run", "--", "make", "x"])
     assert (args.command, args.args) == ("make", ["x"])
     assert parse_args(["profile"]).name is None
-    assert parse_args(["--no-gui"]).gui is False
-    assert parse_args([]).gui is None  # the config decides
+    assert parse_args(["--no-gui", "shell"]).gui is False
+    assert parse_args(["shell"]).gui is None  # the config decides
     args = parse_args(["home", "copy", "a", "b", ".claude/", "--force"])
     assert (args.sources, args.dest, args.force) == (["a", "b"], ".claude/", True)
 

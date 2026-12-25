@@ -5,7 +5,7 @@ the isolation, and `sandkastl -n ...` prints the command instead of running it. 
 setup and may change at any time; you are welcome to use it or to take parts of it.
 
 ```sh
-sandkastl                               # your $SHELL
+sandkastl shell                         # your $SHELL
 sandkastl run make test                 # a command
 sandkastl --gui profile claude -c       # an agent; everything after its name is its own
 ```

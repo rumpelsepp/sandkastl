@@ -135,6 +135,7 @@ def ensure_volume(settings: Settings, renew_keeper: bool) -> None:
         subprocess.run(["podman", "rm", settings.keeper], check=True, stdout=subprocess.DEVNULL)
     if exists and not renew_keeper:
         return
-    # on the first start this pulls the image
+    if subprocess.run(["podman", "image", "exists", settings.image], check=False).returncode != 0:
+        log(f"pulling {settings.image}, only this first time; it can be large")
     if subprocess.run(["podman", *keep_args(settings)], check=False, stdout=subprocess.DEVNULL).returncode != 0:
         fail(f"creating the container {settings.keeper} from {settings.image} failed")
