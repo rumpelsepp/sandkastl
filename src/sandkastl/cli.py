@@ -3,6 +3,7 @@
   sandkastl shell                         your $SHELL
   sandkastl run make test                 a command
   sandkastl profile claude --continue     an agent; everything after its name is its own
+  sandkastl wrapper claude                print a script that runs the profile
   sandkastl home copy SRC... DEST         copy files into the sandbox home
   sandkastl config                        what is set, and where
 
@@ -56,7 +57,7 @@ from sandkastl.limits import (
     set_limits,
 )
 from sandkastl.project import find_root, load_dotenv, load_project
-from sandkastl.term import exec_program, fail, log, printable, require, warn
+from sandkastl.term import PROG, exec_program, fail, log, printable, require, warn
 from sandkastl.updates import offer_update
 
 
@@ -89,6 +90,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     profile = actions.add_parser("profile", help="run a profile, e.g. an agent; without NAME: list them")
     profile.add_argument("name", nargs="?", metavar="NAME")
     profile.add_argument("args", nargs=argparse.REMAINDER, metavar="ARGS")
+    wrapper = actions.add_parser("wrapper", help="print a script that runs a profile")
+    wrapper.add_argument("name", metavar="NAME")
     actions.add_parser("update", help="pull the image, update the home")
     config = actions.add_parser("config", help="show what is set, and where")
     config.add_argument("name", nargs="?", metavar="PROFILE")
@@ -113,6 +116,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         p.exit()
     if args.dry_run and args.action == "home" and args.part in ("export", "import"):
         p.error("--dry-run does not work with home export and home import")
+    if args.action == "wrapper" and argv[0] != "wrapper":  # they would silently be missing in the script
+        p.error("wrapper takes no options; set them for the profile in the config")
     return args
 
 
@@ -208,8 +213,8 @@ def main() -> int:
     clean_path(root)
     if in_project and not args.dry_run:
         create_user()
-    # update and home are about the user's homes, not about the project the user happens to be in
-    layers = load_layers(args, home, cwd, None if args.action in ("update", "home") else root)
+    # these are about the user's homes and profiles, not about the project the user happens to be in
+    layers = load_layers(args, home, cwd, None if args.action in ("update", "home", "wrapper") else root)
     if args.action == "config":
         settings = resolve_profile(layers, args.name) if args.name else resolve(layers)
         print(table([(name, value, f"# {origin}") for name, value, origin in settings.describe()]))
@@ -217,7 +222,10 @@ def main() -> int:
     if args.action == "profile" and not args.name:
         print(table([(name, shlex.join(resolve(layers, name).command or ())) for name in profiles(layers)]))
         return 0
-    settings = resolve_profile(layers, args.name) if args.action == "profile" else resolve(layers)
+    settings = resolve_profile(layers, args.name) if args.action in ("profile", "wrapper") else resolve(layers)
+    if args.action == "wrapper":
+        print(f'#!/bin/sh\nexec {PROG} profile {shlex.quote(args.name)} "$@"')
+        return 0
     if args.action == "home" and args.part in ("export", "import"):
         move_home(args, settings)
         return 0

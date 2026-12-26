@@ -471,6 +471,25 @@ def run(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], *ar
     return capsys.readouterr().out
 
 
+def test_wrapper(repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    config_file().parent.mkdir(parents=True)
+    config_file().write_text('[profile."my agent"]\ncommand = ["claude"]\n')
+    (repo / ".sandkastl.toml").write_text('[profile.project]\ncommand = ["claude"]\n')
+    monkeypatch.setattr(sys, "argv", ["sandkastl", "wrapper", "my agent"])
+    assert cli.main() == 0
+    assert capsys.readouterr().out == "#!/bin/sh\nexec sandkastl profile 'my agent' \"$@\"\n"
+    for name in ("missing", "project"):  # it is for every directory, so not for a project's profile
+        monkeypatch.setattr(sys, "argv", ["sandkastl", "wrapper", name])
+        with pytest.raises(SystemExit):
+            cli.main()
+        captured = capsys.readouterr()
+        assert not captured.out
+        assert f"there is no profile {name}" in captured.err
+    with pytest.raises(SystemExit):  # not dropped silently
+        parse_args(["--volume", "untrusted", "wrapper", "claude"])
+    assert "wrapper takes no options" in capsys.readouterr().err
+
+
 def test_create_user(home: Path) -> None:
     file = config_file()
     create_user()

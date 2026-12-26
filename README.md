@@ -30,6 +30,8 @@ and asks whether to pull it.
 The image has the open-source ones: `opencode`, `codex`, `vibe` and `pi`. The first start of another installs it
 into the home, with the vendor's installer. `sandkastl update` updates both.
 
+To start one by its name: `sandkastl wrapper claude | install -Dm755 /dev/stdin ~/.local/bin/claude`
+
 ## Isolation
 
 The sandbox is a rootless container without capabilities. From the host it sees only the current
@@ -135,7 +137,7 @@ change that until the next boot, also for the running ones.
 
 ## Development
 
-`just link` puts a symlink to the checkout into `~/.local/bin`, instead of `uv tool install`.
+`ln -s "$PWD/bin/sandkastl" ~/.local/bin/` runs the checkout as `sandkastl`, instead of `uv tool install`.
 `just check` runs all checks, `just image` builds the image, `just update-pins` updates its pinned
 releases. An image of your own can start with `FROM ghcr.io/rumpelsepp/sandkastl:latest`; it must keep
 the user `agent` (1000), its home and the entrypoint.
