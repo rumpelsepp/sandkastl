@@ -4,10 +4,10 @@ import os
 import shutil
 import signal
 import sys
-import termios
-from contextlib import suppress
 from typing import NoReturn
 
+import vtkit.confirm
+from vtkit.errors import InputCancelledError, TerminalError
 from vtkit.style import style
 
 PROG = "sandkastl"
@@ -43,11 +43,15 @@ def fail(msg: str, code: int = 1) -> NoReturn:
 
 
 def confirm(question: str) -> bool:
-    """Yes/no question on stderr; anything but yes means no."""
-    print(f"{question} [y/N] ", file=sys.stderr, end="", flush=True)
-    with suppress(OSError, termios.error):  # what was typed before the question is no answer to it
-        termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
-    return sys.stdin.readline().strip().lower() in {"y", "yes"}
+    """Yes/no question on the terminal; anything but yes means no. vtkit discards what was typed
+    before the question: it is no answer to it."""
+    try:
+        return vtkit.confirm.confirm(printable(question), default=False)
+    except InputCancelledError:  # Escape or Ctrl+D
+        return False
+    except (OSError, TerminalError) as e:
+        warn(f"no answer: {e}")
+        return False
 
 
 def require(*programs: str) -> None:

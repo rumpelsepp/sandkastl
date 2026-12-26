@@ -208,7 +208,7 @@ def test_secret_fails(tmp_path: Path, command: str) -> None:
 def test_no_secret_command_of_a_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     (tmp_path / ".sandkastl.toml").write_text(SECRETS)
-    err = answer(monkeypatch, "y\n")
+    err = answer(monkeypatch, yes=True)
     with pytest.raises(SystemExit):
         load_project(tmp_path, tmp_path, tmp_path.parent)
     assert "Allow it?" not in err.getvalue()  # not even asked
@@ -223,7 +223,7 @@ def test_home_in_the_container() -> None:
 
 def test_dotenv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-    err = answer(monkeypatch, "y\n")
+    err = answer(monkeypatch, yes=True)
     monkeypatch.setenv("HOST_SECRET", "secret")
     assert load_dotenv(tmp_path) == {}
     env = tmp_path / ".env"
@@ -232,11 +232,11 @@ def test_dotenv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "KEY has more than one line" in err.getvalue()
     assert "Allow it?" in err.getvalue()
     assert "1 2" not in err.getvalue()  # never the values
-    err = answer(monkeypatch, "")
+    err = answer(monkeypatch)
     env.write_text("A=other\n")  # known names are not asked for again
     assert load_dotenv(tmp_path) == {"A": "other"}
     env.write_text("A=other\nLD_PRELOAD=./x.so\n")
-    err = answer(monkeypatch, "n\n")
+    err = answer(monkeypatch)
     with pytest.raises(SystemExit):
         load_dotenv(tmp_path)
     assert "  LD_PRELOAD\n" in err.getvalue()
@@ -271,9 +271,15 @@ class Tty(io.StringIO):
         return True
 
 
-def answer(monkeypatch: pytest.MonkeyPatch, text: str) -> Tty:
+def answer(monkeypatch: pytest.MonkeyPatch, *, yes: bool = False) -> Tty:
     err = Tty()
-    monkeypatch.setattr(sys, "stdin", Tty(text))
+
+    def confirm(question: str) -> bool:
+        err.write(question)
+        return yes
+
+    monkeypatch.setattr(project, "confirm", confirm)
+    monkeypatch.setattr(sys, "stdin", Tty())
     monkeypatch.setattr(sys, "stderr", err)
     return err
 
@@ -285,32 +291,31 @@ def test_approve(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "stdin", io.StringIO("y\n"))
     with pytest.raises(SystemExit):  # no terminal
         load_project(tmp_path, tmp_path, tmp_path.parent)
-    for text in ("n\n", "\n", ""):
-        answer(monkeypatch, text)
-        with pytest.raises(SystemExit):
-            load_project(tmp_path, tmp_path, tmp_path.parent)
-    err = answer(monkeypatch, "y\n")
+    answer(monkeypatch)
+    with pytest.raises(SystemExit):
+        load_project(tmp_path, tmp_path, tmp_path.parent)
+    err = answer(monkeypatch, yes=True)
     loaded = load_project(tmp_path, tmp_path, tmp_path.parent)
     assert loaded
     assert loaded.config.gui
     assert "gui = true" in err.getvalue()
-    err = answer(monkeypatch, "")
+    err = answer(monkeypatch)
     assert load_project(tmp_path, tmp_path, tmp_path.parent) == loaded  # asked only once
     assert not err.getvalue()
     path.write_text("gui = true\npodman = true\n")
-    err = answer(monkeypatch, "n\n")
+    err = answer(monkeypatch)
     with pytest.raises(SystemExit):
         load_project(tmp_path, tmp_path, tmp_path.parent)
     assert "+podman = true" in err.getvalue()
     path.unlink()  # an agent could have done that, to get rid of its restrictions
-    err = answer(monkeypatch, "n\n")
+    err = answer(monkeypatch)
     with pytest.raises(SystemExit):
         load_project(tmp_path, tmp_path, tmp_path.parent)
     assert "is gone" in err.getvalue()
     assert "-gui = true" in err.getvalue()
-    answer(monkeypatch, "y\n")
+    answer(monkeypatch, yes=True)
     assert load_project(tmp_path, tmp_path, tmp_path.parent) is None
-    answer(monkeypatch, "")
+    answer(monkeypatch)
     assert load_project(tmp_path, tmp_path, tmp_path.parent) is None
 
 
@@ -319,14 +324,14 @@ def test_other_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root, sub = tmp_path / "p", tmp_path / "p/sub"
     sub.mkdir(parents=True)
     (root / ".sandkastl.toml").write_text("volume = 'own'\n")
-    answer(monkeypatch, "y\n")
+    answer(monkeypatch, yes=True)
     assert load_project(root, sub, tmp_path)
-    answer(monkeypatch, "n\n")
+    answer(monkeypatch)
     with pytest.raises(SystemExit):  # e.g. after an agent made sub/.git
         load_project(sub, sub, tmp_path)
-    answer(monkeypatch, "y\n")
+    answer(monkeypatch, yes=True)
     assert load_project(sub, sub, tmp_path) is None
-    answer(monkeypatch, "")
+    answer(monkeypatch)
     assert load_project(sub, sub, tmp_path) is None
 
 
@@ -334,10 +339,10 @@ def test_approve_shows_what_toml_reads(tmp_path: Path, monkeypatch: pytest.Monke
     """Unicode's line separator ends a line for Python, but not a comment in TOML."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     text = f"# defaults:{chr(0x2028)}podman = true\n"
-    err = answer(monkeypatch, "y\n")
+    err = answer(monkeypatch, yes=True)
     approve(tmp_path / "x", text)
     assert "\n  podman = true" not in err.getvalue()
-    err = answer(monkeypatch, "n\n")
+    err = answer(monkeypatch)
     with pytest.raises(SystemExit):
         approve(tmp_path / "x", text.replace(chr(0x2028), "\n"))
     assert "+podman = true" in err.getvalue()
@@ -351,7 +356,7 @@ def test_no_escape_sequences(tmp_path: Path, capsys: pytest.CaptureFixture[str])
 
 def test_approve_line_endings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-    answer(monkeypatch, "y\n")
+    answer(monkeypatch, yes=True)
     approve(tmp_path / "x", "a\r\nb\n")
     approve(tmp_path / "x", "a\r\nb\n")  # not asked again
 
