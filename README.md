@@ -21,6 +21,9 @@ uv tool install git+https://github.com/rumpelsepp/sandkastl
 The first start pulls the image, Fedora with many development tools (x86_64, over 10 GB unpacked).
 `uv tool upgrade sandkastl` updates the script, `sandkastl update` the image and the agents.
 
+The image is rebuilt every week. Once a week, a start in a terminal also checks the registry for a newer one
+and asks whether to pull it.
+
 ## Agents
 
 `sandkastl profile NAME` runs `claude`, `opencode`, `codex`, `vibe`, `copilot`, `cursor`, `antigravity` or `pi`.
