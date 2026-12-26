@@ -58,7 +58,7 @@ from sandkastl.limits import (
 )
 from sandkastl.project import find_root, load_dotenv, load_project
 from sandkastl.term import PROG, exec_program, fail, log, printable, require, warn
-from sandkastl.updates import offer_update
+from sandkastl.updates import notify_update, offer_update
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -252,6 +252,8 @@ def main() -> int:
     else:
         command = shell_command(os.environ.get("SHELL"))
     env = {**(load_dotenv(cwd) if in_project and settings.dotenv else {}), **settings.env}
+    if in_project and not args.dry_run:
+        notify_update()
     if not args.dry_run:
         updated = bool(in_project) and offer_update(settings.image)
         ensure_volume(settings, renew_keeper=updated)  # the old keeper would hold the old image

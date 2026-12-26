@@ -1,28 +1,48 @@
-"""The weekly question whether to pull a newer image."""
+"""The weekly checks for a newer image and a newer sandkastl."""
 
 import hashlib
 import json
+import os
 import secrets
 import subprocess
 import sys
 import time
+from importlib.metadata import distribution
 from pathlib import Path
 
 from sandkastl.project import state_dir
-from sandkastl.term import confirm, log, warn
+from sandkastl.term import PROG, confirm, log, warn
 
 INTERVAL = 7 * 24 * 60 * 60
-TIMEOUT = 30  # seconds for the registry to answer
+TIMEOUT = 30  # seconds for the server to answer
 
 
-def check_file(image: str) -> Path:
-    """Its mtime is the time of the last check."""
-    return state_dir() / "update-checks" / hashlib.sha256(image.encode()).hexdigest()
+def check_file(source: str) -> Path:
+    """Its mtime is the time of the last check of the source, an image or a git URL."""
+    return state_dir() / "update-checks" / hashlib.sha256(source.encode()).hexdigest()
 
 
-def due(image: str) -> bool:
-    file = check_file(image)
+def due(source: str) -> bool:
+    """Whether there is a user to tell and the last check is a week ago."""
+    if not (sys.stdin.isatty() and sys.stderr.isatty()):
+        return False
+    file = check_file(source)
     return not file.exists() or time.time() - file.stat().st_mtime >= INTERVAL
+
+
+def checked(source: str) -> None:
+    file = check_file(source)
+    file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    file.touch()
+
+
+def warn_unchecked(source: str, error: OSError | subprocess.SubprocessError) -> None:
+    reason = str(error)
+    if isinstance(error, subprocess.TimeoutExpired):
+        reason = "the server does not answer"
+    elif isinstance(error, subprocess.CalledProcessError):
+        reason = error.stderr.strip()
+    warn(f"no check for updates of {source}: {reason}")
 
 
 def local_digests(image: str) -> str | None:
@@ -53,7 +73,7 @@ def offer_update(image: str) -> bool:
     registry = image.partition("/")[0]
     if not ("." in registry or ":" in registry) or "@" in image:  # local, a short name or pinned
         return False
-    if not (sys.stdin.isatty() and sys.stderr.isatty()) or not due(image):
+    if not due(image):
         return False
     local = local_digests(image)
     if local is None:  # the first start pulls it
@@ -66,12 +86,43 @@ def offer_update(image: str) -> bool:
             if not pulled:
                 warn(f"pulling {image} failed, starting with the old one")
                 return False  # asks again at the next start
-    except subprocess.TimeoutExpired:
-        warn(f"no check for updates of {image}: the registry does not answer")
-    except subprocess.CalledProcessError as e:
-        warn(f"no check for updates of {image}: {e.stderr.strip()}")
-    # also after a failed check: offline, not every start should wait for the timeout
-    file = check_file(image)
-    file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    file.touch()
+    except subprocess.SubprocessError as e:
+        warn_unchecked(image, e)
+    checked(image)  # also after a failed check: offline, not every start should wait for the timeout
     return pulled
+
+
+def installed_commit() -> tuple[str, str] | None:
+    """Git URL and commit of an installation with uv tool that uv tool upgrade can update; None for
+    another one (a package manager, a checkout) and for a fixed revision."""
+    if not Path(sys.prefix, "uv-receipt.toml").is_file():
+        return None
+    origin = json.loads(distribution(PROG).read_text("direct_url.json") or "{}")
+    vcs = origin.get("vcs_info")
+    if not vcs or "requested_revision" in vcs:
+        return None
+    return origin["url"], vcs["commit_id"]
+
+
+def remote_commit(url: str) -> str:
+    # not in the project: git would read its config, which a sandbox can write and which can run commands
+    ls_remote = ["git", "ls-remote", url, "HEAD"]
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    result = subprocess.run(ls_remote, check=True, capture_output=True, text=True, timeout=TIMEOUT, cwd="/", env=env)
+    return result.stdout.partition("\t")[0]
+
+
+def notify_update() -> None:
+    """Say when there is a newer sandkastl; asks its git server once a week."""
+    installed = installed_commit()
+    if installed is None:
+        return
+    url, commit = installed
+    if not due(url):
+        return
+    try:
+        if remote_commit(url) != commit:
+            log(f"there is an update of {PROG}: uv tool upgrade {PROG}", "yellow")
+    except (OSError, subprocess.SubprocessError) as e:  # OSError: no git
+        warn_unchecked(PROG, e)
+    checked(url)

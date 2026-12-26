@@ -22,7 +22,8 @@ The first start pulls the image, Fedora with many development tools (x86_64, ove
 `uv tool upgrade sandkastl` updates the script, `sandkastl update` the image and the agents.
 
 The image is rebuilt every week. Once a week, a start in a terminal also checks the registry for a newer one
-and asks whether to pull it.
+and asks whether to pull it. If sandkastl was installed with `uv tool` as above, it also says when there is a
+newer version.
 
 ## Agents
 
