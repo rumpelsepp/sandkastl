@@ -472,7 +472,7 @@ requires-dist = [
     { name = "platformdirs", specifier = ">=4.16.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
-    { name = "vtkit", specifier = ">=0.4.0" },
+    { name = "vtkit", specifier = ">=0.5.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -532,9 +532,9 @@ wheels = [
 
 [[package]]
 name = "vtkit"
-version = "0.4.0"
+version = "0.5.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e7/51/89dff121be679bdc2036ec4f4751caf387b8f01b1804257fd05f51d964c9/vtkit-0.4.0.tar.gz", hash = "sha256:b1a6b258019d1aac33187d61844680e66cac7c947aef88747133f89a99b753c2", size = 88951, upload-time = "2026-12-26T10:31:05.169Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/00/91/712c353aa4a8d0fff939226b511b545d4c8c91429b5d56f9100476c8b4fa/vtkit-0.5.0.tar.gz", hash = "sha256:5467d9ca96c96ffb33b106e95a76bfe58c9b45d3403026ca1de7ca5fd06b1784", size = 90083, upload-time = "2026-12-26T16:17:13.684Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/64/4c/8c6a915c990d5c73633592930e0a9834b06440f26dc2327590b99b55d394/vtkit-0.4.0-py3-none-any.whl", hash = "sha256:06c2614c974ee9f96721068afb96039c3e81f6340c2e02b1ed5e6362d60b8bf4", size = 118699, upload-time = "2026-12-26T10:31:03.225Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/6f/313c08c49fd5e82cb9173fc47af0411b2a15bdf2a54d0e1452f0a9c88f53/vtkit-0.5.0-py3-none-any.whl", hash = "sha256:c46fa3109639799f892809ffe135935898e5fe72e98e1999f69c0ffaef6ab31a", size = 119936, upload-time = "2026-12-26T16:17:11.936Z" },
 ]

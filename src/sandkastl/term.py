@@ -7,7 +7,7 @@ import sys
 from typing import NoReturn
 
 import vtkit.confirm
-from vtkit.errors import InputCancelledError, TerminalError
+from vtkit.errors import TerminalError
 from vtkit.style import style
 
 PROG = "sandkastl"
@@ -43,13 +43,10 @@ def fail(msg: str, code: int = 1) -> NoReturn:
 
 
 def confirm(question: str) -> bool:
-    """Yes/no question on the terminal; anything but yes means no. vtkit discards what was typed
-    before the question: it is no answer to it."""
+    """Yes/no question on the terminal; anything but yes means no."""
     try:
-        return vtkit.confirm.confirm(printable(question), default=False)
-    except InputCancelledError:  # Escape or Ctrl+D
-        return False
-    except (OSError, TerminalError) as e:
+        return bool(vtkit.confirm.confirm(printable(question), default=False))
+    except TerminalError as e:
         warn(f"no answer: {e}")
         return False
 
