@@ -34,7 +34,7 @@ RUN dnf -y upgrade --refresh \
     zsh dash mksh xonsh python3-ipython uutils-coreutils \
     diffutils patch htop tmux screen fzf psmisc lsof gawk bc entr \
     moreutils parallel dos2unix difftastic expect inotify-tools codespell yamllint \
-    git git-lfs git-subtree gh glab openssh-clients rsync openssl \
+    git git-lfs git-subtree gh glab openssh-clients rsync rclone openssl \
     curl wcurl wget ca-certificates iproute iputils bind-utils nmap-ncat nmap tcpdump socat caddy \
     neovim ripgrep fd-find bat git-delta jq yq tree hyperfine ShellCheck shfmt bats graphviz \
     tar unzip zip gzip xz zstd bzip2 7zip unar sqlite sqlite-analyzer postgresql just \
