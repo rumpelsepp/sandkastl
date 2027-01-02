@@ -91,7 +91,8 @@ RUN dnf -y upgrade --refresh \
     && dnf clean all
 
 # Not in Fedora, or far behind there (Nushell): release binaries from GitHub and Codeberg (fj:
-# forgejo-cli, for Codeberg and other Forgejo hosts; brush: a bash in Rust), pinned and checked
+# forgejo-cli, for Codeberg and other Forgejo hosts; brush: a bash in Rust; czkawka: finds
+# duplicates and similar images), pinned and checked
 # (`just update-pins` sets them to the latest releases). Maude is the rewriting engine
 # Tamarin needs. The uutils (GNU tools in Rust) get the prefix uu_, as in Fedora's
 # uutils-coreutils; the GNU ones stay the default.
@@ -105,6 +106,7 @@ ARG TYPST=0.15.1 TYPST_SHA256=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a0
     GOSU=1.20 GOSU_SHA256=b1892636c281590f34bc63c1118f058cd9de66c4ea463772e3909672d8b302ac \
     NUSHELL=0.118.0 NUSHELL_SHA256=914a5c3ba77a5c9395400247fd132de523b94026c16ff26921434a7ecd67c010 \
     BRUSH=0.5.0 BRUSH_SHA256=1ed74e4eae4123552b1b943d82fdc251b45bf487f8d6d785c1f8393da16158f2 \
+    CZKAWKA=12.0.2 CZKAWKA_SHA256=b62cf139ba6e0331e4a279d75d0caf5bfa81f16c645fdf0008dc7a830573e05f \
     UU_FINDUTILS=0.11.0 UU_FINDUTILS_SHA256=0b97b6084aa4fe9e3810ef7638dca72a04270f9568969a82cb04dfa5bc8145f5 \
     UU_DIFFUTILS=0.6.0 UU_DIFFUTILS_SHA256=a0a8fcab78954ddc75a5c9fae3af8a33924cf4a637d7f5bfde1bd1b4da1f88bb \
     UU_SED=0.3.0 UU_SED_SHA256=2650ef6fa2c86720f39f58df1a7e2fb37844d2471f205e96f57b8a8933310519 \
@@ -118,6 +120,7 @@ RUN set -eux; mkdir /tmp/dl; cd /tmp/dl; gh=https://github.com; cb=https://codeb
     tamarin=tamarin-prover-$TAMARIN-linux64-ubuntu.tar.gz maude=Maude-$MAUDE-linux-x86_64.zip \
     fj=forgejo-cli-x86_64-linux.tar.gz deno=deno-x86_64-unknown-linux-gnu.zip gosu=gosu-amd64 \
     nu=nu-$NUSHELL-x86_64-unknown-linux-gnu brush=brush-x86_64-unknown-linux-gnu.tar.gz uu=x86_64-unknown-linux-gnu \
+    czkawka=linux_czkawka_cli_heif_raw_avif_x86_64 \
     support=bats-support-$BATS_SUPPORT assert=bats-assert-$BATS_ASSERT; \
     wcurl --curl-options=--silent --curl-options=--show-error \
         "$gh/typst/typst/releases/download/v$TYPST/$typst" \
@@ -128,6 +131,7 @@ RUN set -eux; mkdir /tmp/dl; cd /tmp/dl; gh=https://github.com; cb=https://codeb
         "$gh/tianon/gosu/releases/download/$GOSU/$gosu" \
         "$gh/nushell/nushell/releases/download/$NUSHELL/$nu.tar.gz" \
         "$gh/reubeno/brush/releases/download/brush-shell-v$BRUSH/$brush" \
+        "$gh/qarmin/czkawka/releases/download/$CZKAWKA/$czkawka" \
         "$gh/uutils/findutils/releases/download/$UU_FINDUTILS/findutils-$uu.tar.xz" \
         "$gh/uutils/diffutils/releases/download/v$UU_DIFFUTILS/diffutils-$uu.tar.xz" \
         "$gh/uutils/sed/releases/download/$UU_SED/sed-$uu.tar.xz" \
@@ -137,12 +141,14 @@ RUN set -eux; mkdir /tmp/dl; cd /tmp/dl; gh=https://github.com; cb=https://codeb
     printf '%s  %s\n' "$TYPST_SHA256" "$typst" \
         "$TAMARIN_SHA256" "$tamarin" "$MAUDE_SHA256" "$maude" "$FJ_SHA256" "$fj" \
         "$DENO_SHA256" "$deno" "$GOSU_SHA256" "$gosu" \
-        "$NUSHELL_SHA256" "$nu.tar.gz" "$BRUSH_SHA256" "$brush" "$UU_FINDUTILS_SHA256" "findutils-$uu.tar.xz" \
+        "$NUSHELL_SHA256" "$nu.tar.gz" "$BRUSH_SHA256" "$brush" \
+        "$CZKAWKA_SHA256" "$czkawka" "$UU_FINDUTILS_SHA256" "findutils-$uu.tar.xz" \
         "$UU_DIFFUTILS_SHA256" "diffutils-$uu.tar.xz" "$UU_SED_SHA256" "sed-$uu.tar.xz" \
         "$UU_GREP_SHA256" "uu_grep-$uu.tar.xz" "$BATS_SUPPORT_SHA256" "$support.tar.gz" \
         "$BATS_ASSERT_SHA256" "$assert.tar.gz" | sha256sum -c -; \
     tar --no-same-owner -xJf "$typst" --strip-components=1 -C /usr/local/bin typst-x86_64-unknown-linux-musl/typst; \
     install -m 0755 "$gosu" /usr/local/bin/gosu; \
+    install -m 0755 "$czkawka" /usr/local/bin/czkawka_cli; \
     tar --no-same-owner -xzf "$tamarin" -C /usr/local/bin tamarin-prover; \
     tar --no-same-owner -xzf "$fj" -C /usr/local/bin fj; \
     unzip -q "$deno" deno -d /usr/local/bin; \

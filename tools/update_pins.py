@@ -32,6 +32,7 @@ PINS = [
     Pin("GOSU", "tianon/gosu", "", "gosu-amd64"),
     Pin("NUSHELL", "nushell/nushell", "", "nu-{version}-x86_64-unknown-linux-gnu.tar.gz"),
     Pin("BRUSH", "reubeno/brush", "brush-shell-v", "brush-x86_64-unknown-linux-gnu.tar.gz"),
+    Pin("CZKAWKA", "qarmin/czkawka", "", "linux_czkawka_cli_heif_raw_avif_x86_64"),
     Pin("UU_FINDUTILS", "uutils/findutils", "", "findutils-x86_64-unknown-linux-gnu.tar.xz"),
     Pin("UU_DIFFUTILS", "uutils/diffutils", "v", "diffutils-x86_64-unknown-linux-gnu.tar.xz"),
     Pin("UU_SED", "uutils/sed", "", "sed-x86_64-unknown-linux-gnu.tar.xz"),
