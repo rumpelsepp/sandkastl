@@ -38,7 +38,7 @@ RUN dnf -y upgrade --refresh \
     curl wcurl wget ca-certificates iproute iputils bind-utils nmap-ncat nmap tcpdump socat caddy \
     neovim ripgrep fd-find bat git-delta jq yq tree hyperfine ShellCheck shfmt bats graphviz \
     tar unzip zip gzip xz zstd bzip2 7zip unar rmlint sqlite sqlite-analyzer postgresql just \
-    poppler-utils ghostscript qpdf mupdf perl-Image-ExifTool ImageMagick libheif-ffmpeg pandoc-cli ffmpeg hugo \
+    poppler-utils ghostscript qpdf mupdf perl-Image-ExifTool perl-Archive-Zip ImageMagick libheif-ffmpeg pandoc-cli ffmpeg hugo \
     tesseract tesseract-osd tesseract-langpack-deu tesseract-langpack-eng unpaper pngquant zbar librsvg2-tools libwebp-tools \
     libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw musescore lilypond \
     texlive-scheme-small rubygem-asciidoctor weasyprint inkscape fluidsynth fluid-soundfont-gm \
